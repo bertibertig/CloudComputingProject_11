@@ -1,7 +1,7 @@
 # Project Proposal — Self-Healing CI for PowerPC Game Ports, driven by our own MCP Server
 
 **Course:** Cloud Computing, WS 2026 · **Group:** 11
-**Team:** Sascha Bertleff (K11908754) · Raffaela Petershofer (k11920697) · _Partner C_
+**Team:** Sascha Bertleff (K11908754) · Raffaela Petershofer (k11920697) · Bhavesh Sahu (K12624024)
 **Topic category:** AIOps with MCP in CI/CD — combines *Self-healing CI pipeline* and *Build your own MCP server for the pipeline*
 
 ## 1. Idea
