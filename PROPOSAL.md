@@ -73,10 +73,8 @@ evaluation.
 
 **Out of scope**
 
-- Game data and Mac OS 9 images in public places. The repositories contain
-  neither, and never will (copyright). Stages that need them get them from a
-  private store or the self-hosted runner. The public demo uses data-free
-  tests.
+- Uploading game data or Mac OS 9 images anywhere (copyright). Stages that
+  need them run on our self-hosted runner only (section 3).
 - Automatic merging. A human merges every PR.
 - Mac OS X targets (macdbg's ssh backend is not tested yet).
 - Deployment/CD.
@@ -88,14 +86,41 @@ entry in macdbg changes.
 
 | Target | Where | Runner | Use |
 |---|---|---|---|
-| `qemu-ci` | QEMU (`mac99`, G3, Mac OS 9.2.2) started inside the CI job and thrown away afterwards | GitHub-hosted or self-hosted | Every push. Fully reproducible, no shared state |
-| `qemu-vm` | A long-running QEMU VM on our server | Self-hosted, next to the VM | Faster (no boot), long scenarios, nightly |
-| `hardware` | Real PowerBook G3 with the MacDbgAgent in the LAN | Self-hosted in the same network | Before a release and on request; needs approval |
+| `qemu-ci` | QEMU (`mac99`, G3, Mac OS 9.2.2) started inside the CI job from a fresh copy of the base image and thrown away afterwards | Self-hosted (`ppc`) | Every push. Reproducible, no shared state |
+| `qemu-vm` | A long-running QEMU VM on our server | Self-hosted (`ppc`) | Faster (no boot), long scenarios, nightly |
+| `hardware` | Real PowerBook G3 with the MacDbgAgent in the LAN | Self-hosted (`ppc`) | Before a release and on request; needs approval |
 
-Open question for M1: whether QEMU on a GitHub-hosted runner is fast enough
-(no hardware acceleration for PowerPC) and how we get the Mac OS 9 image
-there without publishing it. Fallback: `qemu-ci` also runs on the
-self-hosted runner, in a fresh VM copy per job.
+`build` and `unit` run on GitHub-hosted runners. Only `ppc-test` runs on
+the self-hosted runner and gets the build from the earlier jobs as a
+workflow artifact.
+
+### Mac OS 9 image and game data
+
+The Mac OS 9.2.2 system image is Apple's software, and the game data
+belongs to the publishers. Neither may be uploaded anywhere: not to GitHub
+(repository, Git LFS, packages, caches or artifacts) and not to a container
+registry. We use our own licensed copies on our own machine only:
+
+- **Runner:** a self-hosted GitHub Actions runner with the label `ppc` runs
+  as an ephemeral Docker container on our Unraid home server. Each job
+  starts in a fresh container.
+- **Image:** the base image (4 GB sparse file, about 400 MB used) and the
+  game data are mounted read-only into the runner container. Each job makes
+  its own sparse working copy of the image (`tools/emu-os9.sh prepare`) and
+  deletes it at the end.
+- **What leaves the server:** only test results: JUnit XML, Mac logs and
+  screenshots of our own builds, uploaded as workflow artifacts.
+- **Security, because the repository is public:** `ppc-test` runs only on
+  `push`, `workflow_dispatch` and the agent's `ci-fix/*` branches, never on
+  pull requests from forks. Workflow runs from outside collaborators need
+  approval. The runner container gets no other mounts and no secrets
+  beyond its runner token.
+- **Availability:** if the server is offline, `ppc-test` jobs wait in the
+  queue and time out (`timeout-minutes`). `build` and `unit` are not
+  affected. For the presentation we keep a recorded backup of the demo.
+- **Reproducing it:** the README explains how to register a runner with the
+  label `ppc` and pass one's own image through `EMU_BASE_IMAGE`. Everything
+  else (`build`, `unit`, `pipeline-mcp`, the agent) works without an image.
 
 ## 4. Demo
 
@@ -116,7 +141,7 @@ self-hosted runner, in a fresh VM copy per job.
  push ─▶ GitHub Actions (reusable workflow)
            build    Retro68 container            GitHub-hosted
            unit     host tests                   GitHub-hosted
-           ppc-test macdbg autotest ──▶ qemu-ci  (VM inside the job)
+           ppc-test macdbg autotest ──▶ qemu-ci  (fresh VM per job, self-hosted on Unraid)
                                     ──▶ qemu-vm  (VM on our server, self-hosted)
                                     ──▶ hardware (PowerBook G3, self-hosted, approval)
               │ failure (JUnit, Mac logs, screenshots as artifacts)
@@ -135,7 +160,7 @@ self-hosted runner, in a fresh VM copy per job.
 | # | Date | Milestone | Done when |
 |---|---|---|---|
 | M0 | 02.12.2026 | Proposal | This file is on GitHub |
-| M1 | 13.12.2026 | CI and MCP basics | Retro68 image on GHCR; Siedler IV and macdbg build in CI; macdbg boots QEMU headless in a job and runs one autotest; `pipeline-mcp` returns run lists and logs |
+| M1 | 13.12.2026 | CI and MCP basics | Retro68 image on GHCR; Siedler IV and macdbg build in CI; self-hosted `ppc` runner on Unraid; macdbg boots QEMU headless in a job and runs one autotest; `pipeline-mcp` returns run lists and logs |
 | M2 | 22.12.2026 | First self-heal | `ppc-test` stage with JUnit and artifacts on `qemu-ci`; agent turns one failure we broke on purpose into a PR; all `pipeline-mcp` tools work |
 | M3 | 02.01.2027 | Feature freeze | All four ports use the reusable workflow; `qemu-vm` and `hardware` targets on the self-hosted runner; failure catalog done and run against the agent |
 | M4 | 06.01.2027 | **Submission** | Results table (fixed / not fixed per failure and target), README to reproduce, all code on GitHub |
@@ -164,7 +189,7 @@ which macdbg MCP tools the agent may call (A ↔ C).
 
 ## 8. Tools
 
-GitHub Actions (hosted and self-hosted runners, environments), GHCR, Docker,
+GitHub Actions (hosted runners, self-hosted runner in Docker on Unraid, environments), GHCR, Docker,
 Retro68, QEMU (`qemu-system-ppc`, Mac OS 9.2.2), macdbg, Python MCP SDK,
 GitHub MCP server, OpenCode, an LLM provider set in the config (OpenRouter
 or Anthropic).
