@@ -181,7 +181,7 @@ on the README and the presentation.
 |---|---|---|
 | **Sascha Bertleff** | CI pipeline, macdbg and the PowerPC test targets | Retro68 Docker image; reusable workflow; adding JA2, Siedler IV, RA2, Thief and macdbg; data-free unit tests per port; macdbg CI mode (headless QEMU, JUnit, artifacts); self-hosted runner, `qemu-vm` and `hardware` targets |
 | **Raffaela Petershofer** | `pipeline-mcp` server | MCP server in Python; tools for GitHub Actions (runs, logs, error extraction, test artifacts, re-run, dispatch with target choice); unit tests with recorded API responses; Docker image; tool documentation |
-| **_Partner C_** | Self-healing agent and evaluation | Agent workflow (`workflow_run`), OpenCode config with the three MCP servers, prompt and guardrails (branches, attempts, approval for `hardware`); failure catalog and scripts that break the build; measuring results; demo script |
+| **Bhavesh Sahu** | Self-healing agent and evaluation | Agent workflow (`workflow_run`), OpenCode config with the three MCP servers, prompt and guardrails (branches, attempts, approval for `hardware`); failure catalog and scripts that break the build; measuring results; demo script |
 
 Interfaces we agree on by M1: the tool names and JSON outputs of
 `pipeline-mcp` (B ↔ C), the workflow, artifact and JUnit names (A ↔ B), and
