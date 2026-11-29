@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# One Siedler IV PPC test run in a fresh QEMU Mac OS 9.2.2, inside the
+# ppc-test container. Uses the port's own tools/os9-emu.sh unchanged.
+#
+#   s4-emu-job [AUTOTEST_SCRIPT]     (path relative to the repo, default below)
+#
+# Mounts (all set up by run-s4.sh):
+#   /job/repo   ro  Siedler4-PPC checkout (tools/, tests/)
+#   /job/build  ro  S4PPC.bin, S4Fonts.dat, S4Cursors.dat, S4ExeData.dat, options.cfg
+#   /gamedata   ro  the game data folders of the bundle (own licensed copy)
+#   /images     ro  macos922.img (own licensed copy)
+#   /cache      rw  base image with the game data already copied in
+#   /work       rw  this job's scratch space (deleted afterwards)
+#   /out        rw  results: logs, autotest log, screenshots as PNG
+#
+# Exit status: 0 when the autotest reports result=pass, 1 otherwise.
+set -euo pipefail
+
+SCRIPT=${1:-tests/autotest/m2-main-menu.txt}
+REPO=/job/repo
+BUILD=/work/build
+BUNDLE="$BUILD/S4PPC Bundle"
+RUN=/work/run
+
+export EMU_ENGINE=qemu
+export EMU_BASE_IMAGE=/images/macos922.img
+export EMU_WORK_DIR=/work
+export EMU_RUN_DIR=$RUN
+# os9-emu.sh run deletes and recreates its output dir, so not the mount point.
+export EMU_OUT_DIR=/out/results
+export S4_BUILD_DIR=$BUILD
+export HFS_BIN=/usr/bin
+export EMU_AUTOTEST="$REPO/$SCRIPT"
+export EMU_TIMEOUT=${EMU_TIMEOUT:-240}
+export EMU_SCREENSHOTS=${EMU_SCREENSHOTS:-5}
+# tools/local-env.sh reads local.env from the repo; the mounted repo has none,
+# and every path it would set is exported above.
+export RETRO68_TOOLCHAIN=/nonexistent
+
+[[ -f "$EMU_AUTOTEST" ]] || { echo "autotest script not found: $SCRIPT" >&2; exit 2; }
+
+# The bundle the port's script expects: game data (read-only links) plus this
+# build's own files.
+mkdir -p "$BUNDLE" "$RUN"
+for item in /gamedata/*; do ln -s "$item" "$BUNDLE/"; done
+cp /job/build/S4PPC.bin "$BUILD/"
+cp /job/build/S4Fonts.dat /job/build/S4Cursors.dat /job/build/S4ExeData.dat \
+   /job/build/options.cfg "$BUNDLE/"
+
+# Copying ~800 MB of game data into the HFS image takes minutes, so a base
+# image with the data already inside is cached per game data version. Each
+# job still gets its own copy; the cache is never booted.
+key=$( (cd /gamedata && find -L . -type f -printf '%p %s %T@\n' | sort) \
+       | cat - /images/macos922.img.sha256 2>/dev/null | sha256sum | cut -c1-16)
+cached=/cache/s4-qemu-$key.img
+if [[ -f "$cached" ]]; then
+    echo "using cached data image $cached"
+    cp --sparse=always "$cached" "$RUN/qemu-work.img"
+    chmod 600 "$RUN/qemu-work.img"
+    touch "$RUN/qemu-data.stamp"
+    "$REPO/tools/os9-emu.sh" deploy
+else
+    echo "no cached data image for key $key: copying game data (slow, once)"
+    # The base image is mode 400 and cp keeps that; hfsutils then mounts the
+    # copy read-only. Copy it here instead of tools/os9-emu.sh prepare.
+    cp --sparse=always "$EMU_BASE_IMAGE" "$RUN/qemu-work.img"
+    chmod 600 "$RUN/qemu-work.img"
+    "$REPO/tools/os9-emu.sh" deploy
+    cp --sparse=always "$RUN/qemu-work.img" "$cached.tmp"
+    mv "$cached.tmp" "$cached"
+    # Keep only the newest data image.
+    find /cache -maxdepth 1 -name 's4-qemu-*.img' ! -name "$(basename "$cached")" -delete
+fi
+
+"$REPO/tools/os9-emu.sh" run
+"$REPO/tools/os9-emu.sh" collect || true
+shopt -s nullglob
+# QEMU screendumps (PPM) and the autotest's own shots (BMP; the port's collect
+# converts those with ffmpeg, which this image does not carry).
+shots=(/out/results/*.ppm /out/results/*.bmp)
+(( ${#shots[@]} )) && img2png "${shots[@]}"
+
+result=$(grep -ho 'result=[a-z]*.*' /out/results/S4AUTOTEST.log 2>/dev/null | tail -1 || true)
+echo "autotest: ${result:-no result line (game did not start or did not finish)}"
+[[ "$result" == result=pass* ]]

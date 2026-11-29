@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Long-running Mac OS 9.2.2 VM (target "qemu-vm") with MacDbgAgent in its
+# Startup Items, reachable from the LAN like a real Mac:
+#   agent/FTP 2121 (+ passive 2122-2129), LaunchAPPL 1984, VNC 5900.
+# The working copy in /vm survives container restarts; delete
+# /vm/qemu-vm.img (or run with RESET=1) to start again from the base image.
+#
+# Mounts: /images ro (macos922.img), /vm rw.
+set -euo pipefail
+
+BASE=/images/macos922.img
+WORK=/vm/qemu-vm.img
+AGENT=${AGENT_BIN:-$(ls /opt/macdbg/dist/MacDbgAgent-*.bin | sort -V | tail -1)}
+export HOME=/vm/.hfs
+mkdir -p "$HOME"
+
+if [[ "${RESET:-0}" == 1 || ! -f "$WORK" ]]; then
+    echo "creating $WORK from $BASE"
+    cp --sparse=always "$BASE" "$WORK.tmp"
+    chmod 600 "$WORK.tmp"    # the base image is 400, cp keeps the mode
+    hmount "$WORK.tmp" >/dev/null
+    folder=""
+    for system in "System Folder" "Systemordner"; do
+        for items in "Startup Items" "Startobjekte"; do
+            [[ -n "$(hls -d ":$system:$items" 2>/dev/null)" ]] && folder=":$system:$items"
+        done
+    done
+    [[ -n "$folder" ]] || { humount; echo "no Startup Items folder in image" >&2; exit 1; }
+    hcopy -m "$AGENT" "$folder:MacDbgAgent"
+    humount
+    mv "$WORK.tmp" "$WORK"
+fi
+
+# hostfwd without an address listens on all container interfaces, so Docker
+# can publish the ports. The guest ports are the agent's defaults.
+fwd="hostfwd=tcp::2121-:2121,hostfwd=tcp::1984-:1984"
+for port in 2122 2123 2124 2125 2126 2127 2128 2129; do
+    fwd="$fwd,hostfwd=tcp::$port-:$port"
+done
+
+exec qemu-system-ppc -M mac99,via=pmu -cpu 750 -m 384 -g 1024x768x16 \
+    -device usb-kbd -device usb-tablet -boot c \
+    -drive "file=$WORK,format=raw,media=disk" \
+    -netdev "user,id=n0,$fwd" -device sungem,netdev=n0 \
+    -display none -vnc :0 \
+    -monitor unix:/vm/monitor.sock,server,nowait

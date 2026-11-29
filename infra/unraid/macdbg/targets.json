@@ -1,0 +1,16 @@
+{
+  "include_legacy": false,
+  "default": "unraid-qemu-vm",
+  "targets": {
+    "unraid-qemu-vm": {
+      "name": "QEMU Mac OS 9.2.2 on the Unraid server (qemu-vm)",
+      "os": "9.2.2",
+      "cpu": "PowerPC G3 (QEMU mac99, cpu 750)",
+      "ram": "384 MB",
+      "host": "${UNRAID_ADDR}",
+      "agent": {"port": 2121, "launchappl_port": 1984},
+      "notes": "infra/unraid/compose/qemu-vm; VNC on port 5909."
+    }
+  },
+  "projects": {}
+}

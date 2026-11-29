@@ -1,0 +1,22 @@
+# Target "qemu-vm": a Mac OS 9.2.2 VM that keeps running on the Unraid
+# server. Installed by deploy.sh as a Compose Manager project, so it shows
+# up in the Unraid Docker tab and starts with the array.
+services:
+  qemu-vm:
+    image: ppc-test:latest
+    container_name: ppc-qemu-vm
+    command: ["qemu-vm"]
+    restart: unless-stopped
+    user: "1100:1100"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 1.5
+    volumes:
+      - /mnt/user/ci/images:/images:ro
+      - /mnt/user/ci/vm:/vm
+    ports:
+      - "2121:2121"     # MacDbgAgent (FTP + SITE)
+      - "2122-2129:2122-2129"
+      - "1984:1984"     # LaunchAPPL
+      - "5909:5900"     # VNC, to watch the Mac (5900+ is left to Unraid's VM manager)
