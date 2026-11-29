@@ -1,7 +1,7 @@
 # Project Proposal — Self-Healing CI for PowerPC Game Ports, driven by our own MCP Server
 
 **Course:** Cloud Computing, WS 2026 · **Group:** 11
-**Team:** Sascha Bertleff (K11908754) · _Partner B_ · _Partner C_
+**Team:** Sascha Bertleff (K11908754) · Raffaela Petershofer (k11920697) · _Partner C_
 **Topic category:** AIOps with MCP in CI/CD — combines *Self-healing CI pipeline* and *Build your own MCP server for the pipeline*
 
 ## 1. Idea
@@ -155,7 +155,7 @@ on the README and the presentation.
 | Who | Owns | Tasks |
 |---|---|---|
 | **Sascha Bertleff** | CI pipeline, macdbg and the PowerPC test targets | Retro68 Docker image; reusable workflow; adding JA2, Siedler IV, RA2, Thief and macdbg; data-free unit tests per port; macdbg CI mode (headless QEMU, JUnit, artifacts); self-hosted runner, `qemu-vm` and `hardware` targets |
-| **_Partner B_** | `pipeline-mcp` server | MCP server in Python; tools for GitHub Actions (runs, logs, error extraction, test artifacts, re-run, dispatch with target choice); unit tests with recorded API responses; Docker image; tool documentation |
+| **Raffaela Petershofer** | `pipeline-mcp` server | MCP server in Python; tools for GitHub Actions (runs, logs, error extraction, test artifacts, re-run, dispatch with target choice); unit tests with recorded API responses; Docker image; tool documentation |
 | **_Partner C_** | Self-healing agent and evaluation | Agent workflow (`workflow_run`), OpenCode config with the three MCP servers, prompt and guardrails (branches, attempts, approval for `hardware`); failure catalog and scripts that break the build; measuring results; demo script |
 
 Interfaces we agree on by M1: the tool names and JSON outputs of
