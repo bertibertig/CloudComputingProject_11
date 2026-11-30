@@ -1,0 +1,15 @@
+name: self-heal
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+jobs:
+  heal:
+    if: >
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "CI failed on branch ${{ github.event.workflow_run.head_branch }} - the agent will run here"
