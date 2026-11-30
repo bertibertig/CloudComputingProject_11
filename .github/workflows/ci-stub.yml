@@ -1,0 +1,10 @@
+name: CI
+
+on:
+  workflow_dispatch:
+
+jobs:
+  fail:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "simulating a broken build" && exit 1
