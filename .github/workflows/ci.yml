@@ -1,0 +1,14 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "feat/**", "ci-fix/**", "demo-fail/**"]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test the sandbox
+        run: sh failures/sandbox/build.sh
